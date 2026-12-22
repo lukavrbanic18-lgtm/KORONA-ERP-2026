@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unos podataka</title>
+  <style>
+    body { font-family: sans-serif; max-width: 400px; margin: 40px auto; padding: 0 15px; }
+    input, button { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; }
+    button { background: #2ea44f; color: white; border: none; cursor: pointer; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>Novi unos</h2>
+  <form id="forma">
+    <input type="text" id="naziv" placeholder="Naziv stavke" required>
+    <input type="number" id="iznos" placeholder="Iznos" step="0.01" required>
+    <input type="password" id="lozinka" placeholder="Lozinka za pristup" required>
+    <button type="submit">Spremi u bazu</button>
+  </form>
+  <p id="status"></p>
+
+  <script>
+    const BACKEND_URL = "https://OVDJE-IDE-TVOJ-TUNEL-LINK/unos";
+
+    document.getElementById("forma").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = document.getElementById("status");
+      status.textContent = "Šaljem...";
+
+      try {
+        const odgovor = await fetch(BACKEND_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            naziv: document.getElementById("naziv").value,
+            iznos: parseFloat(document.getElementById("iznos").value),
+            lozinka: document.getElementById("lozinka").value
+          })
+        });
+
+        const rezultat = await odgovor.json();
+        if (odgovor.ok) {
+          status.textContent = "✅ Spremljeno u Access!";
+          document.getElementById("forma").reset();
+        } else {
+          status.textContent = "❌ Greška: " + (rezultat.detail || "Kriva lozinka");
+        }
+      } catch (err) {
+        status.textContent = "❌ Server na kompu trenutno nije dostupan.";
+      }
+    });
+  </script>
+</body>
+</html>
