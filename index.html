@@ -46,7 +46,7 @@
       padding-bottom: 15px;
       margin-bottom: 20px;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 12px;
     }
 
     .header h2 { margin: 0; font-size: 1.5rem; color: #0f172a; }
@@ -58,16 +58,17 @@
       flex-wrap: wrap;
     }
 
-    input[type="password"], input[type="text"] {
+    select, input[type="password"], input[type="text"] {
       padding: 10px 14px;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       font-size: 0.95rem;
       outline: none;
+      background: white;
       transition: border-color 0.2s;
     }
 
-    input[type="password"]:focus, input[type="text"]:focus {
+    select:focus, input[type="password"]:focus, input[type="text"]:focus {
       border-color: var(--primary);
     }
 
@@ -122,6 +123,15 @@
       gap: 10px;
     }
 
+    .badge-user {
+      background: #e0e7ff;
+      color: #1e40af;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
     .badge-unsaved {
       background: #fef08a;
       color: #854d0e;
@@ -165,6 +175,9 @@
   <div class="header">
     <h2>🏭 Proizvodnja — Pregled naloga</h2>
     <div class="login-box" id="loginBox">
+      <select id="partnerSelect">
+        <option value="277580">EKOSEPICH</option>
+      </select>
       <input type="password" id="lozinka" placeholder="Upiši lozinku..." onkeydown="if(event.key==='Enter') ucitajNaloge()">
       <button class="btn-primary" onclick="ucitajNaloge()">Učitaj tablicu</button>
     </div>
@@ -173,7 +186,8 @@
   <div id="poruka" class="status-banner"></div>
 
   <div class="toolbar" id="toolbar">
-    <div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <span id="aktivniKorisnik" class="badge-user"></span>
       <span id="brojacPromjena" class="badge-unsaved" style="display:none;">Nespremljene promjene: 0</span>
     </div>
     <div style="display:flex; gap:10px;">
@@ -202,6 +216,30 @@
   
   let pocetnoStanje = {};
   let izmijenjeniIdovi = new Set();
+
+  // Ucitava popis kooperanata direktno iz Access baze pri otvaranju stranice
+  window.addEventListener("DOMContentLoaded", async () => {
+    try {
+      const resp = await fetch(`${SERVER_URL}/partneri`, {
+        headers: { "ngrok-skip-browser-warning": "true" }
+      });
+      if (resp.ok) {
+        const lista = await resp.json();
+        if (lista.length > 0) {
+          const select = document.getElementById("partnerSelect");
+          select.innerHTML = "";
+          lista.forEach(p => {
+            const opt = document.createElement("option");
+            opt.value = p.partner_id;
+            opt.textContent = p.naziv;
+            select.appendChild(opt);
+          });
+        }
+      }
+    } catch (e) {
+      // Ako server trenutno spava, ostaje zadana opcija EKOSEPICH
+    }
+  });
 
   function prikaziPoruku(tekst, tip) {
     const el = document.getElementById("poruka");
@@ -249,7 +287,11 @@
       }
     }
 
+    const select = document.getElementById("partnerSelect");
+    const partnerId = parseInt(select.value, 10);
+    const partnerNaziv = select.options[select.selectedIndex].text;
     const lozinka = document.getElementById("lozinka").value;
+
     if (!lozinka) {
       prikaziPoruku("⚠️ Molimo upišite lozinku.", "err");
       return;
@@ -258,12 +300,12 @@
     prikaziPoruku("⏳ Učitavam podatke iz baze...", "info");
 
     try {
-      const resp = await fetch(`${SERVER_URL}/nalozi?lozinka=${encodeURIComponent(lozinka)}`, {
+      const resp = await fetch(`${SERVER_URL}/nalozi?partner_id=${partnerId}&lozinka=${encodeURIComponent(lozinka)}`, {
         headers: { "ngrok-skip-browser-warning": "true" }
       });
 
       if (!resp.ok) {
-        prikaziPoruku("❌ Kriva lozinka ili greška na serveru.", "err");
+        prikaziPoruku("❌ Kriva lozinka za odabranog kooperanta.", "err");
         return;
       }
 
@@ -291,6 +333,7 @@
         tbody.appendChild(tr);
       });
 
+      document.getElementById("aktivniKorisnik").textContent = `👤 Kooperant: ${partnerNaziv} (ID: ${partnerId})`;
       document.getElementById("tablica").style.display = "table";
       document.getElementById("toolbar").style.display = "flex";
       azurirajToolbar();
@@ -303,6 +346,7 @@
   async function spremiSvePromjene() {
     if (izmijenjeniIdovi.size === 0) return;
 
+    const partnerId = parseInt(document.getElementById("partnerSelect").value, 10);
     const lozinka = document.getElementById("lozinka").value;
     const btnSpremi = document.getElementById("btnSpremiSve");
     btnSpremi.disabled = true;
@@ -322,7 +366,7 @@
             "Content-Type": "application/json",
             "ngrok-skip-browser-warning": "true"
           },
-          body: JSON.stringify({ id, status, napomena, lozinka })
+          body: JSON.stringify({ id, status, napomena, partner_id: partnerId, lozinka })
         });
 
         if (resp.ok) {
@@ -359,7 +403,7 @@
     document.getElementById("lozinka").value = "";
     pocetnoStanje = {};
     izmijenjeniIdovi.clear();
-    prikaziPoruku("🔒 Pregled je zatvoren. Za ponovni rad upišite lozinku.", "info");
+    prikaziPoruku("🔒 Pregled je zatvoren. Za ponovni rad odaberite kooperanta i upišite lozinku.", "info");
   }
 
   window.addEventListener("beforeunload", (e) => {
